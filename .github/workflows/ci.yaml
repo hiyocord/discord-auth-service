@@ -20,6 +20,7 @@ jobs:
       - run: npm install
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm test
       - run: npm run build
       - run: npm run pack
       - run: npm run smoke
@@ -28,6 +29,32 @@ jobs:
           name: release
           path: release
           if-no-files-found: error
+
+  # changesetがあれば、バージョンを上げるPRを作成する。マージされると、releaseが新しいバージョンを配布する
+  version:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    concurrency: version
+    permissions:
+      contents: write
+      packages: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://npm.pkg.github.com
+      # npm installによるpackage-lock.jsonの変更を、PRに含めない
+      - run: npm install --no-package-lock
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: changesets/action@v2.2.0
+        with:
+          version-script: npx changeset version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # 公開していないバージョンであれば、GitHub Releasesで配布する。利用者のupdaterは、タグから新しいバージョンの有無を判定する
   # 書き込み権限を依存パッケージのコードに渡さないため、npm installを実行しないジョブに分ける

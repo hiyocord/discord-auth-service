@@ -1,17 +1,47 @@
 # discord-auth-service
 
-Discordの認証サービスです。**現在は、D1を使うサービスの動作確認用のモックで、認証の機能はありません。**
+Discordサーバーの参加者を、Turnstileと接続元のIPアドレスで確認し、ロールを付与するサービスです。
 
-nexusの管理画面の「サービスを追加」に、このリポジトリのURLを入力すると追加できます。`/auth-init` を実行するたびに、サーバーごとの実行回数をD1に保存し、nexusのAPI proxyで取得したBotの名前を表示します。
+## 使い方
+
+1. CloudflareのTurnstileでウィジェットを作成する。ホスト名には、`<サブドメイン>.workers.dev` を登録する
+2. nexusの管理画面の「サービスを追加」に、このリポジトリのURLと、Turnstileのサイトキー、シークレットキーを入力する
+3. Botに「ロールの管理」の権限を付け、Botのロールを、付与するロールより上に移動する
+4. Discordで、サーバーの管理者が `/auth-init` を実行する
+
+| 引数 | 内容 |
+| --- | --- |
+| `role` | 認証に成功した参加者に付与するロール(必須) |
+| `success` | 認証に成功したときのログを送るチャンネル |
+| `error` | 認証に失敗したときのログを送るチャンネル |
+
+Turnstileのキーは、nexusの管理画面でこのサービスを開き、「設定」で変更できます。
+
+`/auth-init` をもう一度実行すると、設定を上書きします。ログのチャンネルには、Botがメッセージを送信できる権限が必要です。**ログには参加者のIPアドレスが含まれるため、管理者だけが見られるチャンネルを指定してください。**
+
+参加者がボタンを押すと、5分間有効なURLが本人にだけ表示されます。URLを開いてTurnstileを通過すると、次のどちらにも当てはまらない場合にロールを付与します。
+
+- VPNの出口にも使われる主なクラウドのAS番号か、Torからのアクセス([一覧](packages/workers/src/ip.ts))
+- 直近7日間に、同じIPアドレスで別のアカウントが認証している。IPv6は上位64bitで比較する
+
+### 制限
+
+- すべてのVPNを検出できるわけではない
+- 家族や学校、携帯電話の回線などでIPアドレスを共有していると、別人でも拒否することがある。その場合は、管理者が手動でロールを付与する
+- URLを開いた人がボタンを押した本人であることは確認しない
+
+### 0.3.0以前から更新する
+
+0.3.0以前は動作確認用のモックです。0.4.0ではTurnstileのキーと権限が増えるため、自動更新は保留されます。nexusの管理画面でこのサービスを開き、「設定」でキーを入力して権限に同意すると更新されます。更新した後に、Discordで `/auth-init` を実行してください。
 
 ## 開発
 
 ```bash
 npm install
-npm run build && npm run pack && npm run smoke
+npm test && npm run build && npm run pack && npm run smoke
 ```
 
-`smoke` は、配布するものと同じ成果物をローカルのD1で動かし、`/health` とコマンドの応答を確認します。
+`smoke` は、配布するものと同じ成果物をローカルのD1で動かし、`/health` と、設定から認証までの流れを確認します。Turnstileは[テスト用のキー](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)で検証するため、インターネットへの接続が必要です。
 
 ## テーブルを変更する
 
@@ -22,4 +52,8 @@ npm run build && npm run pack && npm run smoke
 
 ## 配布する
 
-`packages/workers/package.json` の `version` を上げてマージすると、CIが自動でGitHub Releaseを作成します。`version` を変えていないマージでは、何も公開しません。
+バージョンは[changesets](https://github.com/changesets/changesets)で管理します。
+
+1. 利用者に配布する変更のPRに、`npx changeset` で作成したファイルを含める
+2. `master` にマージすると、バージョンを上げるPR(Version Packages)が作成される
+3. そのPRをマージすると、CIがGitHub Releaseを作成し、利用者に配布される
