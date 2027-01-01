@@ -1,20 +1,16 @@
 import { registry } from "./register";
 
+/**
+ * 利用者に表示する説明と、nexusに要求する権限。
+ * URLや公開鍵は利用者ごとに異なるため、デプロイ時にupdaterが設定する
+ */
 export default {
   registry,
   service: {
-    baseUrl: "https://discord-auth-service.kurages.workers.dev",
-    id: "org.hiyocord.discord-auth",
-    name: "discord auth",
-    description: "discord auth service for hiyocord",
-    permissions: [
-    ],
+    name: "discord auth (mock)",
+    description: "D1の動作確認用のモックです。認証の機能はありません",
+    permissions: [],
     messageComponentIds: [],
-    modalSubmitIds: []
+    modalSubmitIds: [],
   },
-  signing: {
-    algorithm: process.env["ALGORITHM"],
-    publicKey: process.env["PUBLIC_KEY"]
-  }
-}
-
+};

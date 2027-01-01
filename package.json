@@ -1,27 +1,28 @@
 {
-  "name": "@hiyocord/service-workers-template",
+  "name": "@hiyocord/discord-auth-service",
   "private": true,
   "license": "MIT",
-  "homepage": "https://github.com/hiyocord/hiyocord-service-workers#readme",
+  "homepage": "https://github.com/hiyocord/discord-auth-service#readme",
   "bugs": {
-    "url": "https://github.com/hiyocord/hiyocord-service-workers/issues"
+    "url": "https://github.com/hiyocord/discord-auth-service/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/hiyocord/hiyocord-service-workers.git"
+    "url": "git+https://github.com/hiyocord/discord-auth-service.git"
   },
   "scripts": {
     "build": "npm --workspaces run build",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "deploy": "npm --workspaces run deploy"
+    "pack": "node scripts/release/pack.mjs packages/workers release",
+    "smoke": "node scripts/release/smoke.mjs release"
   },
   "workspaces": [
     "packages/workers"
   ],
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.72.1",
+    "@cloudflare/workers-types": "^5.20261229.1",
     "@hiyocord/hiyocord-nexus-cli": "^0.2.1",
-    "@hiyocord/wrangler-configurer": "1.0.1",
+    "@hiyocord/hiyocord-nexus-core": "^0.9.0",
     "@types/node": "26.6.11",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
