@@ -26,7 +26,6 @@ const render = (c: Context<AppEnv>, body: unknown, status: Status) =>
     <style nonce="${c.get("secureHeadersNonce")}">
       :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
       main { max-width: 22rem; margin: 20vh auto 0; padding: 0 1rem; text-align: center; }
-      button { margin-top: 1rem; padding: .75rem 2rem; border: 0; border-radius: .5rem; background: #5865f2; color: #fff; font-size: 1rem; cursor: pointer; }
     </style>
   </head>
   <body><main><h1>Discord認証</h1>${body}</main></body>
@@ -63,11 +62,13 @@ web.get("/", async (c) => {
   return render(
     c,
     html`<form method="post" action="/auth">
-      <p>確認が完了したら、ボタンを押してください。</p>
+      <p>確認が完了すると、自動で認証します。</p>
       <input type="hidden" name="token" value="${token}">
-      <div class="cf-turnstile" data-sitekey="${c.env.TURNSTILE_SITE_KEY}"></div>
-      <button>認証する</button>
+      <div class="cf-turnstile" data-sitekey="${c.env.TURNSTILE_SITE_KEY}" data-callback="onVerified"></div>
     </form>
+    <script nonce="${c.get("secureHeadersNonce")}">
+      function onVerified() { document.querySelector("form").submit(); }
+    </script>
     <script nonce="${c.get("secureHeadersNonce")}" src="${TURNSTILE}/turnstile/v0/api.js" async defer></script>`,
     200,
   );
