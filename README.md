@@ -22,5 +22,4 @@ npm run build && npm run pack && npm run smoke
 
 ## 配布する
 
-1. `packages/workers/package.json` の `version` を上げてマージする
-2. Actionsから `release` を実行する
+`packages/workers/package.json` の `version` を上げてマージすると、CIが自動でGitHub Releaseを作成します。`version` を変えていないマージでは、何も公開しません。
