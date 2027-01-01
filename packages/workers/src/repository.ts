@@ -72,8 +72,11 @@ export const consumeRequest = (db: Database, token: string) =>
     .first<AuthRequest>();
 
 /**
- * 直近に同じ回線から別のアカウントが認証していなければ、履歴に追加する
- * @returns 認証していた別のアカウントのID
+ * 直近に同じ回線から、同じサーバーで別のアカウントが認証していなければ、履歴に追加する
+ * 重複判定と返却IDはguild_idでスコープする。別サーバーのアカウントIDを、このサーバーの
+ * ログ(エラーチャンネル)に露出させないため、また別人が同じ回線を使う他サーバーでの
+ * 誤検知を避けるため。
+ * @returns 同じサーバーで認証していた別のアカウントのID
  */
 export async function recordUnlessDuplicated(db: Database, network: string, { guild_id, user_id }: AuthRequest) {
   const now = Date.now();
@@ -83,10 +86,12 @@ export async function recordUnlessDuplicated(db: Database, network: string, { gu
     db
       .prepare(
         `INSERT INTO auth_history (ip, guild_id, user_id, authenticated_at) SELECT ?1, ?2, ?3, ?4
-         WHERE NOT EXISTS (SELECT 1 FROM auth_history WHERE ip = ?1 AND user_id <> ?3)`,
+         WHERE NOT EXISTS (SELECT 1 FROM auth_history WHERE ip = ?1 AND guild_id = ?2 AND user_id <> ?3)`,
       )
       .bind(network, guild_id, user_id, now),
-    db.prepare("SELECT user_id FROM auth_history WHERE ip = ?1 AND user_id <> ?2 LIMIT 1").bind(network, user_id),
+    db
+      .prepare("SELECT user_id FROM auth_history WHERE ip = ?1 AND guild_id = ?2 AND user_id <> ?3 LIMIT 1")
+      .bind(network, guild_id, user_id),
   ]);
   return results[2]?.results[0]?.user_id;
 }
