@@ -1,5 +1,11 @@
 # discord-auth-service
 
+## 0.4.1
+
+### Patch Changes
+
+- [#158](https://github.com/hiyocord/discord-auth-service/pull/158) [`c90aded`](https://github.com/hiyocord/discord-auth-service/commit/c90aded1588ac063ce979bd9bff5901ac23dc610) Thanks [@kurages](https://github.com/kurages)! - Turnstileの確認が完了したら自動で認証し、完了する前にボタンを押してエラーになることを防ぐ
+
 ## 0.4.0
 
 ### Minor Changes
