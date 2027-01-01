@@ -1,13 +1,14 @@
 {
   "name": "discord-auth-service",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "node --test src/*.test.ts"
   },
   "dependencies": {
     "@hiyocord/discord-interaction-client": "^0.5.10",
@@ -16,5 +17,17 @@
     "hono": "^5.0.0"
   },
   "healthPath": "/health",
-  "inputs": []
+  "inputs": [
+    {
+      "name": "TURNSTILE_SITE_KEY",
+      "label": "Turnstileのサイトキー",
+      "help": "CloudflareのTurnstileでウィジェットを作成して取得します。ホスト名には「<サブドメイン>.workers.dev」を登録してください"
+    },
+    {
+      "name": "TURNSTILE_SECRET_KEY",
+      "label": "Turnstileのシークレットキー",
+      "help": "サイトキーと同じ画面で取得します",
+      "secret": true
+    }
+  ]
 }

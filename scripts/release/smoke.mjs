@@ -9,12 +9,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getAlgorithm, signRequest } from "@hiyocord/hiyocord-nexus-core";
+import * as scenario from "./scenario.mjs";
 
 const [dir] = process.argv.slice(2);
 if (!dir) throw new Error("Usage: smoke.mjs <dir>");
 const { worker, manifest, health_path: healthPath, inputs } = JSON.parse(readFileSync(join(dir, "release.json"), "utf8"));
 const root = mkdtempSync(join(tmpdir(), "smoke-"));
 const { publicKey, privateKey } = await getAlgorithm("ed25519").generateKeyPair();
+const nexus = await scenario.startNexus();
 
 const PORT = 8799;
 const toUrl = (path) => `http://127.0.0.1:${PORT}${path}`;
@@ -39,16 +41,22 @@ try {
       .filter((it) => it.type === "d1")
       .map((it) => ({ binding: it.name, database_name: it.name, database_id: it.name, migrations_dir: `migrations/${it.name}` })),
     vars: {
-      ...Object.fromEntries(inputs.map((it) => [it.name, "dummy"])),
-      NEXUS_PUBLIC_KEY: publicKey, NEXUS_URL: "https://nexus.example", HIYOCORD_MANIFEST_ID: "smoke", HIYOCORD_PRIVATE_KEY: privateKey, HIYOCORD_KEY_ALGORITHM: "ed25519",
+      ...Object.fromEntries(inputs.map((it) => [it.name, scenario.inputs[it.name] ?? "dummy"])),
+      NEXUS_PUBLIC_KEY: publicKey, NEXUS_URL: nexus.url, HIYOCORD_MANIFEST_ID: "smoke", HIYOCORD_PRIVATE_KEY: privateKey, HIYOCORD_KEY_ALGORITHM: "ed25519",
     },
   };
   writeFileSync(join(root, "wrangler.json"), JSON.stringify(config));
+  // 実行する環境のAS番号によって結果が変わらないように、request.cfを固定する
+  const cfPath = join(root, "cf.json");
+  writeFileSync(cfPath, JSON.stringify({ asn: 64496, asOrganization: "smoke", country: "JP" }));
   for (const { binding } of config.d1_databases) {
     const args = ["wrangler", "d1", "migrations", "apply", binding, "--local", "--config", join(root, "wrangler.json")];
     execFileSync("npx", args, { stdio: "inherit", env: { ...process.env, CI: "true" } });
   }
-  dev = spawn("npx", ["wrangler", "dev", "--config", join(root, "wrangler.json"), "--ip", "127.0.0.1", "--port", String(PORT)], { detached: true });
+  dev = spawn("npx", ["wrangler", "dev", "--config", join(root, "wrangler.json"), "--ip", "127.0.0.1", "--port", String(PORT)], {
+    detached: true,
+    env: { ...process.env, CLOUDFLARE_CF_FETCH_PATH: cfPath },
+  });
   for (const stream of [dev.stdout, dev.stderr]) stream.on("data", (it) => (output += it));
   for (let i = 0; ; i++) {
     if (await request(healthPath).then(() => true, () => false)) break;
@@ -85,12 +93,14 @@ try {
     assert.equal(res.status, 200, `/${name} が ${res.status} を返した: ${text}`);
     console.log(`/${name} ${text}`);
   }
+  await scenario.run({ interact, request, nexus });
   console.log("OK");
 } catch (e) {
   console.error(output);
   throw e;
 } finally {
   // npxが起動したプロセスもまとめて止める
+  nexus.close();
   if (dev?.pid && dev.exitCode === null) process.kill(-dev.pid);
   rmSync(root, { recursive: true, force: true });
 }

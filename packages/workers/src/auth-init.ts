@@ -1,30 +1,60 @@
 import { type ApplicationCommandHandler, createBuilder } from "@hiyocord/discord-interaction-client";
-import { MessageFlags } from "discord-api-types/v10";
-import { fetchBotName } from "./bot-name";
+import {
+  ApplicationCommandOptionType,
+  ApplicationCommandType,
+  ButtonStyle,
+  ChannelType,
+  ComponentType,
+  MessageFlags,
+  PermissionFlagsBits,
+} from "discord-api-types/v10";
+import authButton from "./auth-button";
 import type { Env } from "./env";
+import { saveSetting } from "./repository";
 
-const SELECT = "SELECT last_init_at FROM auth_setting WHERE guild_id = ?1";
-const UPSERT = `
-  INSERT INTO auth_setting (guild_id, last_init_at) VALUES (?1, ?2)
-  ON CONFLICT (guild_id) DO UPDATE SET init_count = init_count + 1, last_init_at = excluded.last_init_at
-  RETURNING init_count
-`;
+const LOG_CHANNELS: [ChannelType.GuildText, ChannelType.GuildAnnouncement] = [
+  ChannelType.GuildText,
+  ChannelType.GuildAnnouncement,
+];
 
-/** D1の読み書きと、API proxyを確認するためのモック。認証の設定は行わない */
+/** サーバーの認証を設定し、参加者が押すボタンを投稿する */
 export default {
   name: "auth-init",
-  description: "D1に保存できることを確認します",
+  description: "認証を設定し、認証ボタンを投稿します(管理者のみ)",
   guildIds: [],
+  options: [
+    { type: ApplicationCommandOptionType.Role, name: "role", description: "認証に成功した参加者に付与するロール", required: true },
+    { type: ApplicationCommandOptionType.Channel, name: "success", description: "認証に成功したときのログを送るチャンネル", channel_types: LOG_CHANNELS },
+    { type: ApplicationCommandOptionType.Channel, name: "error", description: "認証に失敗したときのログを送るチャンネル", channel_types: LOG_CHANNELS },
+  ],
   handle: async (c, { env }) => {
-    const { DB } = env as Env;
-    const guildId = c.guild_id ?? "dm";
-    const previous = await DB.prepare(SELECT).bind(guildId).first<string>("last_init_at");
-    const count = await DB.prepare(UPSERT).bind(guildId, new Date().toISOString()).first<number>("init_count");
-    const botName = await fetchBotName(env as Env);
+    const reject = (content: string) => createBuilder(c).reply().content(content).flags(MessageFlags.Ephemeral).build();
+
+    if (!c.guild_id || !c.member) return reject("サーバーの中で実行してください。");
+    // nexusのマニフェストではコマンドを使える権限を指定できないため、ここで確認する
+    if (!(BigInt(c.member.permissions) & PermissionFlagsBits.Administrator)) return reject("サーバーの管理者だけが実行できます。");
+    if (c.data.type !== ApplicationCommandType.ChatInput) return reject("対応していないコマンドです。");
+
+    const options = new Map(c.data.options?.map((it) => [it.name, "value" in it ? String(it.value) : undefined]));
+    const roleId = options.get("role");
+    const role = roleId ? c.data.resolved?.roles?.[roleId] : undefined;
+    if (!role || role.managed || role.id === c.guild_id) return reject("このロールは付与できません。別のロールを指定してください。");
+
+    await saveSetting((env as Env).DB, {
+      guild_id: c.guild_id,
+      role_id: role.id,
+      success_channel_id: options.get("success") ?? null,
+      error_channel_id: options.get("error") ?? null,
+    });
     return createBuilder(c)
       .reply()
-      .content(`D1に保存しました(このサーバーで${count}回目、前回: ${previous ?? "記録なし"})。\nAPI proxyで取得したBotの名前: ${botName}`)
-      .flags(MessageFlags.Ephemeral)
+      .content("下のボタンを押して認証してください。")
+      .components([
+        {
+          type: ComponentType.ActionRow,
+          components: [{ type: ComponentType.Button, style: ButtonStyle.Primary, label: "認証", custom_id: authButton.customId }],
+        },
+      ])
       .build();
   },
 } satisfies ApplicationCommandHandler;
