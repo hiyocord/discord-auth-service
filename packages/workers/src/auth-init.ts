@@ -2,9 +2,10 @@ import { type ApplicationCommandHandler, createBuilder } from "@hiyocord/discord
 import { MessageFlags } from "discord-api-types/v10";
 import type { Env } from "./env";
 
+const SELECT = "SELECT last_init_at FROM auth_setting WHERE guild_id = ?1";
 const UPSERT = `
-  INSERT INTO auth_setting (guild_id) VALUES (?1)
-  ON CONFLICT (guild_id) DO UPDATE SET init_count = init_count + 1
+  INSERT INTO auth_setting (guild_id, last_init_at) VALUES (?1, ?2)
+  ON CONFLICT (guild_id) DO UPDATE SET init_count = init_count + 1, last_init_at = excluded.last_init_at
   RETURNING init_count
 `;
 
@@ -14,12 +15,13 @@ export default {
   description: "D1に保存できることを確認します",
   guildIds: [],
   handle: async (c, { env }) => {
-    const count = await (env as Env).DB.prepare(UPSERT)
-      .bind(c.guild_id ?? "dm")
-      .first<number>("init_count");
+    const { DB } = env as Env;
+    const guildId = c.guild_id ?? "dm";
+    const previous = await DB.prepare(SELECT).bind(guildId).first<string>("last_init_at");
+    const count = await DB.prepare(UPSERT).bind(guildId, new Date().toISOString()).first<number>("init_count");
     return createBuilder(c)
       .reply()
-      .content(`D1に保存しました(このサーバーで${count}回目)。`)
+      .content(`D1に保存しました(このサーバーで${count}回目、前回: ${previous ?? "記録なし"})。`)
       .flags(MessageFlags.Ephemeral)
       .build();
   },

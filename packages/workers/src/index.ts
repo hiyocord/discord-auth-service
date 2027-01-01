@@ -8,7 +8,7 @@ const handler = fetchHandler(resolver);
 const app = new Hono<{ Bindings: Env }>();
 
 const isDatabaseReady = (db: Env["DB"]) =>
-  db.prepare("SELECT 1 FROM auth_setting LIMIT 1").all().then(
+  db.prepare("SELECT last_init_at FROM auth_setting LIMIT 1").all().then(
     () => true,
     () => false,
   );
