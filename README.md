@@ -50,4 +50,8 @@ npm test && npm run build && npm run pack && npm run smoke
 
 ## 配布する
 
-`packages/workers/package.json` の `version` を上げてマージすると、CIが自動でGitHub Releaseを作成します。`version` を変えていないマージでは、何も公開しません。
+バージョンは[changesets](https://github.com/changesets/changesets)で管理します。
+
+1. 利用者に配布する変更のPRに、`npx changeset` で作成したファイルを含める
+2. `master` にマージすると、バージョンを上げるPR(Version Packages)が作成される
+3. そのPRをマージすると、CIがGitHub Releaseを作成し、利用者に配布される
