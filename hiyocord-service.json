@@ -1,4 +1,5 @@
 {
   "schema_version": 1,
-  "id": "discord-auth"
+  "id": "discord-auth",
+  "channel": "discord-auth-stable"
 }
