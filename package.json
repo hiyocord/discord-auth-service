@@ -13,8 +13,8 @@
   "scripts": {
     "build": "npm --workspaces run build",
     "test": "npm --workspaces run test",
-    "pack": "node scripts/release/pack.mjs packages/workers release",
-    "smoke": "node scripts/release/smoke.mjs release"
+    "pack": "hiyocord pack packages/workers release",
+    "smoke": "hiyocord smoke release --scenario scripts/release/scenario.mjs"
   },
   "workspaces": [
     "packages/workers"
@@ -24,8 +24,7 @@
     "@changesets/cli": "3.2.0",
     "@cloudflare/vite-plugin": "1.72.1",
     "@cloudflare/workers-types": "^5.20261229.1",
-    "@hiyocord/hiyocord-nexus-cli": "^0.2.1",
-    "@hiyocord/hiyocord-nexus-core": "^0.9.0",
+    "@hiyocord/hiyocord-nexus-cli": "^0.4.0",
     "@types/node": "26.6.11",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
