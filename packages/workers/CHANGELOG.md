@@ -1,5 +1,11 @@
 # discord-auth-service
 
+## 0.4.3
+
+### Patch Changes
+
+- [#166](https://github.com/hiyocord/discord-auth-service/pull/166) [`265b5d4`](https://github.com/hiyocord/discord-auth-service/commit/265b5d4e94c1ae8be178ef3f5e5b1c5e1c50c494) Thanks [@kurages](https://github.com/kurages)! - 依存関係を更新し、`cf` に移行する。動作は変わらない。
+
 ## 0.4.2
 
 ### Patch Changes
