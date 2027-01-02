@@ -2,9 +2,10 @@ import type { IncomingRequestCfProperties } from "@cloudflare/workers-types";
 import { type Context, Hono } from "hono";
 import { html } from "hono/html";
 import { NONCE, secureHeaders, type SecureHeadersVariables } from "hono/secure-headers";
+import { findBlock } from "./block-list";
 import { addRole, sendLog } from "./discord";
 import type { Env } from "./env";
-import { isAnonymized, toNetwork } from "./ip";
+import { isTor, parseAddress, toNetwork } from "./ip";
 import { type AuthRequest, consumeRequest, findSetting, isValidRequest, recordUnlessDuplicated } from "./repository";
 import { verifyTurnstile } from "./turnstile";
 
@@ -104,10 +105,11 @@ async function authenticate(
   ip: string,
 ): Promise<{ text: string; log: string; status: Status } | undefined> {
   const cf = c.req.raw.cf as Partial<IncomingRequestCfProperties> | undefined;
-  if (isAnonymized(cf)) {
+  const block = isTor(cf?.country) ? { target: "Tor", name: "" } : await findBlock(c.env.DB, request.guild_id, cf?.asn, parseAddress(ip));
+  if (block) {
     return {
       text: "VPNやプロキシからは認証できません。無効にしてから、Discordで認証ボタンを押し直してください。",
-      log: `VPN、クラウド、Torからのアクセス(AS${cf?.asn} ${cf?.asOrganization ?? ""})`,
+      log: `拒否の対象からのアクセス: ${block.target} ${block.name}(接続元: AS${cf?.asn} ${cf?.asOrganization ?? ""})`,
       status: 403,
     };
   }

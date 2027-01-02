@@ -21,8 +21,22 @@ Turnstileのキーは、nexusの管理画面でこのサービスを開き、「
 
 参加者がボタンを押すと、5分間有効なURLが本人にだけ表示されます。URLを開いてTurnstileを通過すると、次のどちらにも当てはまらない場合にロールを付与します。
 
-- VPNの出口にも使われる主なクラウドのAS番号か、Torからのアクセス([一覧](packages/workers/src/ip.ts))
+- 拒否する対象のAS番号かIPアドレス、またはTorからのアクセス
 - 直近7日間に、同じIPアドレスで別のアカウントが認証している。IPv6は上位64bitで比較する
+
+### 認証を拒否する対象
+
+サーバーの管理者が、`/auth-block` でサーバーごとに管理します。
+
+| コマンド | 内容 |
+| --- | --- |
+| `/auth-block add` | `target` にAS番号(`AS64496`)、IPアドレス、CIDR(`192.0.2.0/24`)を指定して追加する。空白かカンマで区切ると複数指定できる。`name` は一覧とログに表示する説明 |
+| `/auth-block remove` | `target` に指定した対象を外す |
+| `/auth-block list` | 一覧を表示する |
+
+- 初めて `/auth-init` を実行したときに、VPNの出口にも使われる[主なクラウドのAS番号](packages/workers/migrations/DB/0004_add_block_list.sql)を登録する
+- 自前のAS番号を持たない事業者は、IPアドレスの範囲で指定する
+- 接続元のAS番号は、Cloudflareがリクエストに付ける [`request.cf.asn`](https://developers.cloudflare.com/workers/runtime-apis/request/#incomingrequestcfproperties) を使う
 
 ### 制限
 

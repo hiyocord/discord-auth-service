@@ -36,6 +36,7 @@ interface MemberOptions {
 interface MessageData {
   content: string;
   flags?: number;
+  embeds: { title: string; description: string }[];
   components: { components: { custom_id: string }[] }[];
 }
 
@@ -75,6 +76,16 @@ export const run: Scenario<FakeNexus>["run"] = async ({ interact, request, nexus
         resolved: { roles: { [role]: { id: role, managed: false } } },
       },
     });
+  const block = (name: string, options: Record<string, string | number> = {}, permissions = ADMINISTRATOR) =>
+    send({
+      type: 2,
+      member: member("1", { permissions }),
+      data: {
+        id: "1", name: "auth-block", type: 1,
+        options: [{ type: 1, name, options: Object.entries(options).map(([name, value]) => ({ type: typeof value === "string" ? 3 : 4, name, value })) }],
+      },
+    });
+  const list = async (page = 1) => (await block("list", { page })).embeds[0];
   const click = (id: string, options?: MemberOptions) =>
     send({ type: 3, member: member(id, options), message: {}, data: { component_type: 2, custom_id: "auth-button" } });
   const issue = async (id: string) => {
@@ -96,6 +107,7 @@ export const run: Scenario<FakeNexus>["run"] = async ({ interact, request, nexus
   assert.match((await click("2")).content, /設定されていません/);
   assert.match((await init("0")).content, /管理者だけ/);
   assert.match((await init(ADMINISTRATOR, GUILD)).content, /付与できません/);
+  assert.match((await block("list")).content, /先に/);
   // 2回目以降の実行では、設定を上書きする
   await init(ADMINISTRATOR, "21");
   const posted = await init(ADMINISTRATOR);
@@ -126,4 +138,40 @@ export const run: Scenario<FakeNexus>["run"] = async ({ interact, request, nexus
   assert.equal(await verify(await issue("3")), 403, "同じIPアドレスの別のアカウントを拒否しない");
   assert.deepEqual(await takeCalls(1), ["POST /channels/31/messages"]);
   console.log("認証 OK");
+
+  assert.match((await block("add", { target: "AS64496" }, "0")).content, /管理者だけ/);
+  assert.match((await list())?.title ?? "", /13件/);
+  assert.match((await list())?.description ?? "", /`AS16509` Amazon/);
+  // 外した対象は、/auth-initをもう一度実行しても戻らない
+  assert.match((await block("remove", { target: "AS16509 AS65536" })).content, /1件を外しました。指定した2件/);
+  await init(ADMINISTRATOR);
+  assert.doesNotMatch((await list())?.description ?? "", /AS16509/);
+
+  /** 認証は成功済みなので、拒否されなければ200を返す */
+  const check = async () => {
+    const status = await verify(await issue("2"));
+    await takeCalls(status === 200 ? 2 : 1);
+    return status;
+  };
+  const LOCAL = "127.0.0.0/8 ::/64";
+  assert.match((await block("add", { target: `${LOCAL} 192.0.2.0/33` })).content, /読み取れません: `192.0.2.0\/33`/);
+  assert.equal(await check(), 200, "読み取れない対象があるのに、一部だけを追加した");
+  // smokeは、接続元のAS番号を64496に固定する
+  for (const target of ["AS64496", LOCAL]) {
+    await block("add", { target, name: "smoke" });
+    assert.equal(await check(), 403, `${target} を拒否しない`);
+    await block("remove", { target });
+    assert.equal(await check(), 200, `${target} を外しても拒否する`);
+  }
+  await block("add", { target: "192.0.2.0/24,2001:db8::/32" });
+  assert.equal(await check(), 200, "対象ではないIPアドレスを拒否する");
+  await block("add", { target: "192.0.2.5/24", name: "renamed" });
+  assert.match((await list())?.description ?? "", /`192.0.2.0\/24` renamed\n`2001:db8::\/32`/);
+  assert.match((await list())?.title ?? "", /14件/);
+
+  await block("add", { target: Array.from({ length: 300 }, (_, i) => `198.51.${i >> 8}.${i & 255}`).join("\n"), name: "x".repeat(40) });
+  assert.match((await list())?.title ?? "", /314件/);
+  assert.match((await list(8))?.description ?? "", /198\.51\.1\.43/);
+  assert.equal((await list(9))?.description, "ありません");
+  console.log("拒否する対象 OK");
 };

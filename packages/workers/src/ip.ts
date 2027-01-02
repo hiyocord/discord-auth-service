@@ -1,24 +1,48 @@
-/** VPNの出口にも使われる、主なクラウドやホスティング事業者のAS番号 */
-const HOSTING_ASNS = new Set([
-  14618, 16509, // Amazon
-  396982, // Google Cloud
-  8075, // Microsoft
-  31898, // Oracle Cloud
-  14061, // DigitalOcean
-  16276, // OVH
-  20473, // Vultr
-  24940, // Hetzner
-  63949, // Linode
-  9009, // M247
-  60068, 212238, // Datacamp
-]);
+import { Cidr, IpAddress } from "cidr-calc";
 
 // https://developers.cloudflare.com/network/ip-geolocation/
 const TOR = "T1";
+export const isTor = (country?: string | null) => country === TOR;
 
-/** VPNやクラウドサービスなど、接続元を隠せる経路からのアクセスか */
-export const isAnonymized = ({ asn, country }: { asn?: number; country?: string | null } = {}) =>
-  country === TOR || (asn !== undefined && HOSTING_ASNS.has(asn));
+const MAX_ASN = 2 ** 32 - 1;
+const OFFSET = 1n << 63n;
+
+/** D1で大小を比較するための値。IPv6は、JavaScriptのnumberで正確に表せないため文字列にする */
+export type AddressValue = { version: 4; value: number } | { version: 6; high: string; low: string };
+
+export type BlockTarget = { type: "asn"; asn: number } | { type: "network"; cidr: string; from: AddressValue; to: AddressValue };
+
+function toValue(address: IpAddress): AddressValue {
+  const view = new DataView(new Uint8Array(address.toByteArray()).buffer);
+  if (view.byteLength === 4) return { version: 4, value: view.getUint32(0) };
+  const read = (offset: number) => (view.getBigUint64(offset) - OFFSET).toString();
+  return { version: 6, high: read(0), low: read(8) };
+}
+
+export const parseAddress = (ip: string) => toValue(IpAddress.of(ip));
+
+/**
+ * 「AS64496」「64496」「192.0.2.0/24」「2001:db8::1」などの形式を読み取る
+ * @returns 読み取れない場合はundefined
+ */
+export function parseTarget(text: string): BlockTarget | undefined {
+  const asn = /^(?:AS)?(\d+)$/i.exec(text)?.[1];
+  if (asn) {
+    const value = Number(asn);
+    return value > 0 && value <= MAX_ASN ? { type: "asn", asn: value } : undefined;
+  }
+  const [, ip = "", length] = /^([^/]+)(?:\/(\d{1,3}))?$/.exec(text) ?? [];
+  try {
+    const address = IpAddress.of(ip);
+    const bits = address.toByteArray().length * 8;
+    const prefix = length === undefined ? bits : Number(length);
+    if (prefix > bits) return undefined;
+    const { startIpAddr, endIpAddr } = new Cidr(address, prefix).toIpRange();
+    return { type: "network", cidr: `${startIpAddr}/${prefix}`, from: toValue(startIpAddr), to: toValue(endIpAddr) };
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * 同じ回線か比較するための値。

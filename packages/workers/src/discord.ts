@@ -1,10 +1,15 @@
 import { type AlgorithmName, createDiscordApiProxy } from "@hiyocord/hiyocord-nexus-core";
+import { type APIInteractionGuildMember, PermissionFlagsBits } from "discord-api-types/v10";
 import type { Env } from "./env";
 import type { AuthRequest, AuthSetting } from "./repository";
 
 const TIMEOUT_MS = 10_000;
 const GREEN = 0x00ff00;
 const RED = 0xff0000;
+
+/** nexusのマニフェストではコマンドを使える権限を指定できないため、コマンドの中で確認する */
+export const isAdministrator = ({ permissions }: APIInteractionGuildMember) =>
+  (BigInt(permissions) & PermissionFlagsBits.Administrator) !== 0n;
 
 const createClient = (env: Env) =>
   createDiscordApiProxy(

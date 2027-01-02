@@ -5,9 +5,9 @@ import {
   ChannelType,
   ComponentType,
   MessageFlags,
-  PermissionFlagsBits,
 } from "discord-api-types/v10";
 import authButton from "./auth-button";
+import { isAdministrator } from "./discord";
 import type { Env } from "./env";
 import { saveSetting } from "./repository";
 
@@ -25,8 +25,7 @@ export default createSlashCommand<Env>("auth-init", "認証を設定し、認証
     const reject = (content: string) => createBuilder(c).reply().content(content).flags(MessageFlags.Ephemeral).build();
 
     if (!c.guild_id || !c.member) return reject("サーバーの中で実行してください。");
-    // nexusのマニフェストではコマンドを使える権限を指定できないため、ここで確認する
-    if (!(BigInt(c.member.permissions) & PermissionFlagsBits.Administrator)) return reject("サーバーの管理者だけが実行できます。");
+    if (!isAdministrator(c.member)) return reject("サーバーの管理者だけが実行できます。");
 
     const role = c.getRole(c.getOption("role").value);
     if (!role || role.managed || role.id === c.guild_id) return reject("このロールは付与できません。別のロールを指定してください。");
