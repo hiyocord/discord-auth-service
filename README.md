@@ -38,7 +38,7 @@ Turnstileのキーは、nexusの管理画面でこのサービスを開き、「
 
 ```bash
 npm install
-npm test && npm run build && npm run pack && npm run smoke
+npm run check && npm test && npm run build && npm run pack && npm run smoke
 ```
 
 `smoke` は、配布するものと同じ成果物をローカルのD1で動かし、`/health` と、設定から認証までの流れを確認します。Turnstileは[テスト用のキー](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)で検証するため、インターネットへの接続が必要です。

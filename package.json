@@ -13,6 +13,7 @@
   "scripts": {
     "build": "npm --workspaces run build",
     "test": "npm --workspaces run test",
+    "check": "tsc",
     "pack": "hiyocord pack packages/workers release",
     "smoke": "hiyocord smoke release --scenario scripts/release/scenario.ts"
   },
