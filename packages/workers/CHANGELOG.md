@@ -1,5 +1,11 @@
 # discord-auth-service
 
+## 0.5.0
+
+### Minor Changes
+
+- [#168](https://github.com/hiyocord/discord-auth-service/pull/168) [`b9686d6`](https://github.com/hiyocord/discord-auth-service/commit/b9686d68f03979cec1f69b2ea7a307f1d12ec5dc) Thanks [@kurages](https://github.com/kurages)! - 認証を拒否するIPアドレスの範囲を指定できるようにする。AS番号の一覧もデータベースに移し、どちらも `/auth-block` でサーバーごとに管理できるようにする
+
 ## 0.4.3
 
 ### Patch Changes
