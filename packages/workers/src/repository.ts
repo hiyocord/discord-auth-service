@@ -20,16 +20,24 @@ export interface AuthRequest {
 }
 
 export const saveSetting = (db: Database, it: AuthSetting) =>
-  db
-    .prepare(
-      `INSERT INTO auth_setting (guild_id, role_id, success_channel_id, error_channel_id) VALUES (?1, ?2, ?3, ?4)
-       ON CONFLICT (guild_id) DO UPDATE SET
-         role_id = excluded.role_id,
-         success_channel_id = excluded.success_channel_id,
-         error_channel_id = excluded.error_channel_id`,
-    )
-    .bind(it.guild_id, it.role_id, it.success_channel_id, it.error_channel_id)
-    .run();
+  db.batch([
+    // 管理者が外した対象を戻さないように、初めて設定するときだけ複製する
+    db
+      .prepare(
+        `INSERT INTO blocked_asn (guild_id, asn, name) SELECT ?1, asn, name FROM default_blocked_asn
+         WHERE NOT EXISTS (SELECT 1 FROM auth_setting WHERE guild_id = ?1)`,
+      )
+      .bind(it.guild_id),
+    db
+      .prepare(
+        `INSERT INTO auth_setting (guild_id, role_id, success_channel_id, error_channel_id) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (guild_id) DO UPDATE SET
+           role_id = excluded.role_id,
+           success_channel_id = excluded.success_channel_id,
+           error_channel_id = excluded.error_channel_id`,
+      )
+      .bind(it.guild_id, it.role_id, it.success_channel_id, it.error_channel_id),
+  ]);
 
 // モックのバージョンで作成された行には、role_idがない
 export const findSetting = (db: Database, guildId: string) =>
@@ -103,6 +111,9 @@ export const isDatabaseReady = (db: Database) =>
       db.prepare("SELECT role_id FROM auth_setting LIMIT 1"),
       db.prepare("SELECT token FROM auth_request LIMIT 1"),
       db.prepare("SELECT ip FROM auth_history LIMIT 1"),
+      db.prepare("SELECT asn FROM blocked_asn LIMIT 1"),
+      db.prepare("SELECT cidr FROM blocked_ipv4 LIMIT 1"),
+      db.prepare("SELECT cidr FROM blocked_ipv6 LIMIT 1"),
     ])
     .then(
       () => true,
