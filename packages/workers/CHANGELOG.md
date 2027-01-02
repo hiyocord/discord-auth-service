@@ -1,5 +1,13 @@
 # discord-auth-service
 
+## 0.4.2
+
+### Patch Changes
+
+- [#160](https://github.com/hiyocord/discord-auth-service/pull/160) [`da04981`](https://github.com/hiyocord/discord-auth-service/commit/da04981dbaca7809f5f7adbf7b404814e21da676) Thanks [@kurages](https://github.com/kurages)! - 同じIPの別アカウント検出を、サーバー(guild)ごとにスコープするようにした。別サーバーで認証したアカウントのIDが、このサーバーのエラーチャンネルに露出しないようにし、別人が同じ回線を使う他サーバーでの誤検知も避ける。
+
+- [#163](https://github.com/hiyocord/discord-auth-service/pull/163) [`7b8d5ae`](https://github.com/hiyocord/discord-auth-service/commit/7b8d5ae6d7f98b6bd80cf698bda68643798a7f2f) Thanks [@kurages](https://github.com/kurages)! - 配布物の作成と配布前の動作確認を、`@hiyocord/hiyocord-nexus-cli` の `hiyocord pack` と `hiyocord smoke` に置き換えた。サービスの動作は変わらない。
+
 ## 0.4.1
 
 ### Patch Changes
