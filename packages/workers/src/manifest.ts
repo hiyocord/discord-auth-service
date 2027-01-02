@@ -19,7 +19,7 @@ export default {
         },
       },
     ],
-    messageComponentIds: [authButton.customId],
+    messageComponentIds: [authButton.metadata.customId],
     modalSubmitIds: [],
   },
 };
